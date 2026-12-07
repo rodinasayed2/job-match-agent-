@@ -22,10 +22,10 @@ GPT-6 Luna (`gpt-6-luna`) from OpenAI, at low reasoning effort through the Respo
 
 ## The four files
 
-- [docs/01-usecase.md](https://github.com/rodinasayed2/job-match-agent-/blob/main/docs/01-usecase.md): what the agent is for, who the worker is, one end-to-end example conversation, and what is out of scope.
-- [docs/02-llm-choice.md](https://github.com/rodinasayed2/job-match-agent-/blob/main/docs/02-llm-choice.md): the three candidate models, the live prices and benchmark scores behind each, the cost model at 1,000 sessions a day, and the decision with its fallback order.
-- [docs/03-tools.md](https://github.com/rodinasayed2/job-match-agent-/blob/main/docs/03-tools.md): the five tool schemas, what each one returns, the shared error codes, and what the agent does with a failure.
-- [prompts/system-prompt.md](https://github.com/rodinasayed2/job-match-agent-/blob/main/prompts/system-prompt.md): the prompt itself (role, goal, constraints, tone, steps, when to ask, when to refuse, failure lines) and implementation notes.
+- [use_case_rezq_job_match_assistant.md](https://github.com/rodinasayed2/job-match-agent-/blob/main/use_case_rezq_job_match_assistant.md): what the agent is for, who the worker is, one end-to-end example conversation, and what is out of scope.
+-[llm_choice_rezq_job_match_assistant.md](https://github.com/rodinasayed2/job-match-agent-/blob/main/llm_choice_rezq_job_match_assistant.md): the three candidate models, the live prices and benchmark scores behind each, the cost model at 1,000 sessions a day, and the decision with its fallback order.
+-[tool_design_rezq_job_match_assistant.md](https://github.com/rodinasayed2/job-match-agent-/blob/main/tool_design_rezq_job_match_assistant.md): the five tool schemas, what each one returns, the shared error codes, and what the agent does with a failure.
+- [system_prompt_rezq_job_match_assistant.md](https://github.com/rodinasayed2/job-match-agent-/blob/main/system_prompt_rezq_job_match_assistant.md): the prompt itself (role, goal, constraints, tone, steps, when to ask, when to refuse, failure lines) and implementation notes.
 
 ## What is still open
 
