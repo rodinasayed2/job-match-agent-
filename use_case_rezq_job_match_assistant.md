@@ -32,7 +32,7 @@ The agent covers the worker's discovery step end to end, and nothing more:
 
 1. **Reads the validated profile.** Name, profession, skills, experience, and service areas come from the domain layer (FR-11). The agent does not transcribe voice or extract fields; that pipeline runs before it (§10).
 2. **Asks only for what is missing.** If profession, service area, or experience is absent, the agent asks for that one thing, in speech, rather than a form (§10.6: prompt for only the missing information).
-3. **Searches open jobs** using the platform's hard filters: profession, service area, required experience (§21.2).
+3. **Searches open jobs** using the platform's hard filters: profession, service area, and required experience constraints where defined (§21.2).
 4. **Gets match scores from the matching engine.** The engine is a deterministic, auditable pipeline (§12.1, §21.3). The agent receives the score and the per-factor breakdown and never computes or estimates a score itself (the AI-is-not-the-domain rule, §13).
 5. **Explains the ranking in plain language.** Which factors helped, which did not, what the job needs that the worker lacks. No scores out of thin air, no model names, no technical terms.
 6. **Reads out job details** so the worker can decide: title, area, budget, required experience, deadline. Audio playback of job descriptions is a platform capability (FR-15); the agent supplies the text.
@@ -74,7 +74,7 @@ Agent: "عندك 8 سنين خبرة في السباكة، وبتشتغل في �
 Mahmoud: "أيوه."
 
 **4. It searches.**
-`search_jobs(profession="plumber", service_area="ain-shams", limit=10)` returns four open jobs. One job that requires ten years was filtered out by the hard experience filter, so it never reaches the worker as an option.
+`search_jobs(profession="plumber", service_area="ain-shams", limit=10)` returns four open jobs. If the team resolves OD-18 as a hard filter on required experience, a job that requires ten years would be excluded here and never reach the worker as an option; if OD-18 is resolved as a score instead, that job would come back and be scored.
 
 **5. It scores the shortlist.**
 `score_match(job_ids=[...four job ids...])` returns each job's score, the factor breakdown (profession, skills, experience, location, and visual similarity where the engine has one), and which signals were missing. Mahmoud has no portfolio images, so the visual factor comes back unavailable and the score is built from the structured factors only, which is the documented missing-modality behaviour (§12.3).
@@ -95,7 +95,7 @@ Agent: "أقدملك على الشغلانة دي؟"
 Mahmoud: "أيوه، قدملي."
 
 **9. It submits.**
-`submit_application(job_id=..., confirmed_by_worker=true, idempotency_key=...)` creates the application and returns its ID and status. The exact application status vocabulary is still an open decision (OD-22), so the agent reports the status the platform returns and nothing more.
+`submit_application(job_id=..., confirmation_token=..., idempotency_key=...)` creates the application and returns its ID and status. The exact application status vocabulary is still an open decision (OD-22), so the agent reports the status the platform returns and nothing more.
 
 Agent: "قدمت لك على شغلانة عين شمس. صاحب الشغل هيراجع الطلب."
 

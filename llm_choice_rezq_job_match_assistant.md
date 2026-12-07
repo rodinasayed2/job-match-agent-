@@ -14,7 +14,7 @@ Three models from three providers, all in the cheap, high-volume tier, because t
 | Input / output, per 1M tokens | $0.10 / $0.50 | $0.10 / $0.50 (prompts up to 100k tokens); $0.50 / $2.50 above | $0.30 / $2.50 |
 | Egyptian Arabic | No published Egyptian-dialect score. Best multilingual score of the three (Global MMLU Lite 92.0). Independent Arabic sample: 2 of 5. | No published Egyptian-dialect score. Arabic scores 96.6% of its own English score on Anthropic's 42-language table. Not in the independent Arabic sample. | No published Egyptian-dialect score. Global MMLU Lite 89.5. Independent Arabic sample: 1 of 5. |
 | Function calling / tools | Supported (`function_calling`, `structured_outputs`); use the Responses API | Supported (tool use on the Messages API, `tools` array) | Supported (`Function calling`, `Structured outputs`) |
-| Latency (measured) | Max effort: 45.94s to first answer token, 154 tok/s. Low effort: lowest time per task of any model Artificial Analysis tracks (0.4 min). | Max effort: 182.89s to first answer token, 254 tok/s, described as slow per task and very verbose. Anthropic rates it "Fastest" within its own line-up. | 5.02s to first answer token, 342 tok/s, described as quick per task and concise. |
+| Latency (measured) | Max effort: 45.94s to first answer token, 154 tok/s. Low effort: 1.84s to first answer token, 128 tok/s, lowest time per task of any model Artificial Analysis tracks (0.4 min). | Max effort: 182.89s to first answer token, 254 tok/s, described as slow per task and very verbose. Low effort: 6.80s to first answer token, 220 tok/s, 2.1 min per task. Anthropic rates it "Fastest" within its own line-up. | 5.02s to first answer token, 342 tok/s, described as quick per task and concise. |
 
 Sources for each column, in order:
 
@@ -34,15 +34,19 @@ Sources for each column, in order:
 
 **Latency depends on reasoning effort, not just on the model.** Artificial Analysis measures each model at specific effort settings. GPT-6 Luna and Claude Haiku 5.5 look slow in the table because those runs use maximum reasoning effort; the same site reports the low-effort GPT-6 Luna as the fastest model per task it tracks. For a job-matching turn, where the model routes a request to one of five tools and explains a result, low effort is the right setting, and the latency you will actually get has to be measured at that setting.
 
+Compared at the same effort, the picture is clear. At low effort GPT-6 Luna has a 1.84s time to first answer token, 0.4 minutes per task and an Artificial Analysis Intelligence Index of 10. At low effort Claude Haiku 5.5 has a 6.80s time to first answer token, 2.1 minutes per task and an Index of 19. Haiku 5.5 is the stronger model at the effort this agent will actually run, so the decision between these two rests on time to first token, not on capability.
+
 **Price at this scale is a tiebreaker, not the decision.** A modest volume estimate: 1,000 worker sessions a day, five model turns per session, about 1,500 input and 200 output tokens per turn.
 
 | Model | Input cost/day | Output cost/day | Per day | Per 30 days |
 | --- | --- | --- | --- | --- |
 | GPT-6 Luna | 7.5M × $0.10 = $0.75 | 1.0M × $0.50 = $0.50 | $1.25 | about $38 |
 | Claude Haiku 5.5 | 7.5M × $0.10 = $0.75 | 1.0M × $0.50 = $0.50 | $1.25 | about $38 |
-| Gemini 3.5 Flash-Lite | 7.5M × $0.30 = $2.25 | 1.0M × $2.50 = $2.50 | $4.75 | about $145 |
+| Gemini 3.5 Flash-Lite | 7.5M × $0.30 = $2.25 | 1.0M × $2.50 = $2.50 | $4.75 | about $142.50 |
 
-The spread between the cheapest and the most expensive option is roughly $100 a month at this volume, which is less than a day of engineering time. What costs real money at this scale is a wrong extraction or a failed tool call that forces the worker to start over.
+The spread between the cheapest and the most expensive option is roughly $100 a month at this volume, which is less than a day of engineering time. Token counts are not comparable across providers: Claude Haiku 5.5 counts roughly 30% more tokens for the same text, so an equal price per million tokens is not an equal cost per request.
+
+What costs real money at this scale is a wrong extraction or a failed tool call that forces the worker to start over.
 
 ## Decision
 
@@ -53,7 +57,7 @@ Why it wins on the criteria that are measurable:
 1. **Cost:** it ties with Claude Haiku 5.5 at $0.10 input and $0.50 output per million tokens, and its cached input at $0.01 per million makes the fixed part of every request (system prompt plus five tool schemas) almost free.
 2. **Arabic:** it has the best measured multilingual score of the three (Global MMLU Lite 92.0), and the only independent Arabic sample that separates the three puts it ahead of Gemini 3.5 Flash-Lite. Anthropic publishes a stronger Arabic figure for Haiku 5.5, but for MSA only; nothing separates the three on the Egyptian dialect the worker actually speaks.
 3. **Tool use:** function calling and structured outputs are supported natively, and the model has a 1,050,000-token context, so the tool schemas, the profile, and the job shortlist fit with room to spare.
-4. **Latency:** the model is not inherently slow; the slow figure comes from running it at maximum reasoning effort. Artificial Analysis reports the low-effort variant as the fastest per task among the models it tracks. Pin `reasoning.effort` to `low` (or `none`) for this agent and measure it.
+4. **Latency:** the model is not inherently slow; the slow figure comes from running it at maximum reasoning effort. Artificial Analysis reports the low-effort variant as the fastest per task among the models it tracks. Pin `reasoning.effort` to `low` (or `none`) for this agent and measure it. At that effort Claude Haiku 5.5 is the stronger model (Index 19 against 10), so this pick rests on time to first token (1.84s against 6.80s), not on capability.
 
 The two things that must happen before this becomes final:
 
@@ -62,7 +66,7 @@ The two things that must happen before this becomes final:
 
 Fallback order if the bake-off or the latency test fails:
 
-1. **Gemini 3.5 Flash-Lite** if latency is the problem. Fastest measured first token (5.02s) and highest output speed (342 tok/s) of the three, at roughly four times the output price.
+1. **Gemini 3.5 Flash-Lite** if latency is the problem. Highest output speed (342 tok/s) of the three and a 5.02s first token as measured, at roughly four times the output price. Its first-token figure is not lower than GPT-6 Luna's at low effort (1.84s), so it only helps if Luna misses the target at the settings you ship. It also sits in the bottom quartile on intelligence, which is the cost of using it as the latency fallback.
 2. **Claude Haiku 5.5** if Arabic quality is the problem. The only one of the three with a provider-published Arabic figure for the exact model, and mature tool use, but measured as slow and verbose at high effort, and verbosity multiplies output cost.
 
 ## Caveats
@@ -71,4 +75,4 @@ Fallback order if the bake-off or the latency test fails:
 - The Global MMLU Lite scores come from a leaderboard that Benchmark Almanac attributes to Kaggle; I did not open the Kaggle submission itself.
 - The independent Arabic sample is five questions. It is a tiebreaker at best, and the page that publishes it says so.
 - Arabic-first models (Jais 3, ALLaM, Fanar) were not part of this comparison because the assignment asks for three providers of hosted general models. They are the obvious next thing to test if the bake-off shows the dialect gap matters more than the platform can absorb through prompting.
-- GPT-6 Luna is the newest model of the three, so it has the shortest track record.
+- Claude Haiku 5.5 is the newest of the three (released 7 October 2026), so it has the shortest track record.

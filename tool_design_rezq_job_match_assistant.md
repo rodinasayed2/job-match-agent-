@@ -5,7 +5,7 @@ Five tools, one for each thing the agent is allowed to do: read the worker's pro
 Two rules shape all five:
 
 - **The agent never computes a score.** The matching engine is a deterministic, auditable pipeline (§12.1, §21.3 of the Foundation). `score_match` asks the engine for the number and its per-factor breakdown; the model only explains what comes back. This is the project's AI-is-not-the-domain rule (§13): AI output is an interpretation, never a trusted business fact.
-- **Identity comes from the session, never from the model.** `worker_id` is not a parameter. The server resolves it from the authenticated session (FR-01, FR-02, BR-02, §22.1), so a prompt injection cannot make the agent read or apply for a different worker's account.
+- **Identity comes from the session, never from the model.** `worker_id` is not a parameter. The server resolves it from the authenticated session (FR-01, BR-02, §22.1, OD-26), so a prompt injection cannot make the agent read or apply for a different worker's account.
 
 ## Shared conventions
 
@@ -13,7 +13,9 @@ Two rules shape all five:
 
 **Error codes.** `PROFILE_INCOMPLETE`, `JOB_NOT_FOUND`, `JOB_CLOSED`, `DEADLINE_PASSED`, `ALREADY_APPLIED`, `INVALID_AREA`, `RATE_LIMITED`, `TOOL_UNAVAILABLE`. On `TOOL_UNAVAILABLE` or `RATE_LIMITED` the agent says it cannot check right now and offers to retry; it does not invent a result.
 
-**What is never in a payload.** Phone numbers, OTP values, exact worker addresses (BR-05), employer contact details (OD-24), embedding vectors, raw audio or transcripts (§22.1, NFR-09). Workers must not receive private employer data beyond approved fields.
+**What is never in a payload.** Phone numbers, OTP values, exact worker addresses (BR-05), employer contact details (OD-24), embedding vectors, raw audio or transcripts (§22.1, §22.2, NFR-08, NFR-09). Workers must not receive private employer data beyond approved fields.
+
+**Strict mode (OpenAI Responses API).** With function calling in strict mode, every property of a tool's parameters must be listed in `required`. A tool with optional properties (such as `include_portfolio`, `service_area`, `max_required_experience_years` and `limit`) therefore needs those properties listed in `required` with a null type (for example `["integer", "null"]`), or `strict: false`. Source: <https://developers.openai.com/api/docs/guides/function-calling?api-mode=responses>.
 
 **Open decisions are returned as data, not decided by the agent.** The active scoring configuration, its version, and the ranking size are produced by the platform. The agent reports them; it does not choose weights (OD-16), hard-versus-soft filtering (OD-17, OD-18), location scoring (OD-19), top-K (OD-20), or application status values (OD-22).
 
@@ -51,16 +53,19 @@ Two rules shape all five:
 
 ```json
 {
-  "worker_id": "wrk_123",
-  "name": "Mahmoud",
-  "profession": { "code": "plumber", "label_ar": "سباك", "label_en": "Plumber" },
-  "skills": [{ "code": "plumbing", "label_ar": "سباكة", "label_en": "Plumbing" }],
-  "experience_years": 8,
-  "experience_level": null,
-  "service_areas": [{ "area_code": "ain-shams", "label_ar": "عين شمس", "label_en": "Ain Shams" }],
-  "portfolio_image_count": 0,
-  "missing_fields": [],
-  "profile_updated_at": "2026-12-03T18:22:00+02:00"
+  "ok": true,
+  "data": {
+    "worker_id": "wrk_123",
+    "name": "Mahmoud",
+    "profession": { "code": "plumber", "label_ar": "سباك", "label_en": "Plumber" },
+    "skills": [{ "code": "plumbing", "label_ar": "سباكة", "label_en": "Plumbing" }],
+    "experience_years": 8,
+    "experience_level": null,
+    "service_areas": [{ "area_code": "ain-shams", "label_ar": "عين شمس", "label_en": "Ain Shams" }],
+    "portfolio_image_count": 0,
+    "missing_fields": [],
+    "profile_updated_at": "2026-12-03T18:22:00+02:00"
+  }
 }
 ```
 
@@ -94,7 +99,7 @@ Two rules shape all five:
         "type": "string",
         "description": "Service-area code to search within, for example 'ain-shams'. Omit to search the worker's saved service areas."
       },
-      "min_experience_years": {
+      "max_required_experience_years": {
         "type": "integer",
         "minimum": 0,
         "maximum": 50,
@@ -103,9 +108,9 @@ Two rules shape all five:
       "limit": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 20,
+        "maximum": 10,
         "default": 10,
-        "description": "Maximum number of jobs to return. The platform caps this according to its recommendation-size decision (OD-20)."
+        "description": "Maximum number of jobs to return, at most 10 so that score_match can score every job returned. The platform may cap this lower according to its recommendation-size decision (OD-20)."
       }
     },
     "required": ["profession"],
@@ -118,20 +123,23 @@ Two rules shape all five:
 
 ```json
 {
-  "jobs": [
-    {
-      "job_id": "job_8812",
-      "title": "سباك لشغل صيانة",
-      "area": { "area_code": "nasr-city", "label_ar": "مدينة نصر" },
-      "budget": { "amount": 6000, "currency": "EGP", "period": null },
-      "required_experience_years": 5,
-      "deadline": "2026-12-20",
-      "posted_at": "2026-12-05T09:10:00+02:00"
-    }
-  ],
-  "total_found": 4,
-  "filters_applied": { "profession": "plumber", "service_area": "ain-shams", "min_experience_years": 8 },
-  "ranking_size": 10
+  "ok": true,
+  "data": {
+    "jobs": [
+      {
+        "job_id": "job_8812",
+        "title": "سباك لشغل صيانة",
+        "area": { "area_code": "nasr-city", "label_ar": "مدينة نصر" },
+        "budget": { "amount": 6000, "currency": "EGP", "period": null },
+        "required_experience_years": 5,
+        "deadline": "2026-12-20",
+        "posted_at": "2026-12-05T09:10:00+02:00"
+      }
+    ],
+    "total_found": 4,
+    "filters_applied": { "profession": "plumber", "service_area": "ain-shams", "max_required_experience_years": 8 },
+    "ranking_size": 10
+  }
 }
 ```
 
@@ -174,24 +182,26 @@ Two rules shape all five:
 
 ```json
 {
-  "scoring_config_version": "mvp-2026-11-a",
-  "weights_used": { "profession": 0.0, "skills": 0.0, "experience": 0.0, "location": 0.0, "visual": 0.0 },
-  "results": [
-    {
-      "job_id": "job_8812",
-      "eligible": true,
-      "score": 0.0,
-      "factor_breakdown": {
-        "profession": { "value": null, "available": true },
-        "skills": { "value": null, "available": true },
-        "experience": { "value": null, "available": true },
-        "location": { "value": null, "available": true },
-        "visual": { "value": null, "available": false, "reason": "worker has no portfolio images" }
-      },
-      "missing_signals": ["visual"]
-    }
-  ],
-  "ranking": ["job_8812"]
+  "ok": true,
+  "data": {
+    "scoring_config_version": "mvp-2026-11-a",
+    "weights_used": { "profession": 0.0, "skills": 0.0, "experience": 0.0, "location": 0.0, "visual": 0.0 },
+    "results": [
+      {
+        "job_id": "job_8812",
+        "score": 0.0,
+        "factor_breakdown": {
+          "profession": { "value": null, "available": true },
+          "skills": { "value": null, "available": true },
+          "experience": { "value": null, "available": true },
+          "location": { "value": null, "available": true },
+          "visual": { "value": null, "available": false, "reason": "worker has no portfolio images" }
+        },
+        "missing_signals": ["visual"]
+      }
+    ],
+    "ranking": ["job_8812"]
+  }
 }
 ```
 
@@ -234,18 +244,21 @@ The zeros above are placeholders for whatever the deployed configuration returns
 
 ```json
 {
-  "job_id": "job_8812",
-  "title": "سباك لشغل صيانة",
-  "description": "مطلوب سباك لعمل صيانة دورية لعمارة سكنية، 3 أيام في الأسبوع.",
-  "area": { "area_code": "nasr-city", "label_ar": "مدينة نصر" },
-  "budget": { "amount": 6000, "currency": "EGP", "period": null },
-  "required_experience_years": 5,
-  "deadline": "2026-12-20",
-  "status": "open",
-  "has_problem_image": true,
-  "employer_display_name": "شركة النور للصيانة",
-  "posted_at": "2026-12-05T09:10:00+02:00",
-  "worker_application_status": null
+  "ok": true,
+  "data": {
+    "job_id": "job_8812",
+    "title": "سباك لشغل صيانة",
+    "description": "مطلوب سباك لعمل صيانة دورية لعمارة سكنية، 3 أيام في الأسبوع.",
+    "area": { "area_code": "nasr-city", "label_ar": "مدينة نصر" },
+    "budget": { "amount": 6000, "currency": "EGP", "period": null },
+    "required_experience_years": 5,
+    "deadline": "2026-12-20",
+    "status": "open",
+    "has_problem_image": true,
+    "employer_display_name": "شركة النور للصيانة",
+    "posted_at": "2026-12-05T09:10:00+02:00",
+    "worker_application_status": null
+  }
 }
 ```
 
@@ -274,16 +287,16 @@ The zeros above are placeholders for whatever the deployed configuration returns
         "type": "string",
         "description": "Job the worker confirmed."
       },
-      "confirmed_by_worker": {
-        "type": "boolean",
-        "description": "True only when the worker said yes to applying to this job. The server rejects the call when this is false."
+      "confirmation_token": {
+        "type": "string",
+        "description": "Single-use token issued by the server when the worker confirms this specific job. Pass it exactly as received; never make one up. The server rejects a missing, expired, reused or wrong-job token."
       },
       "idempotency_key": {
         "type": "string",
         "description": "Stable key for this attempt, so a retry after a timeout does not create a second application."
       }
     },
-    "required": ["job_id", "confirmed_by_worker", "idempotency_key"],
+    "required": ["job_id", "confirmation_token", "idempotency_key"],
     "additionalProperties": false
   }
 }
@@ -293,13 +306,18 @@ The zeros above are placeholders for whatever the deployed configuration returns
 
 ```json
 {
-  "application_id": "app_5510",
-  "job_id": "job_8812",
-  "status": "submitted",
-  "submitted_at": "2026-12-07T07:55:12+02:00",
-  "duplicate": false
+  "ok": true,
+  "data": {
+    "application_id": "app_5510",
+    "job_id": "job_8812",
+    "status": "submitted",
+    "submitted_at": "2026-12-07T07:55:12+02:00",
+    "duplicate": false
+  }
 }
 ```
+
+The model does not set the worker's consent itself. A boolean the model supplies (such as `confirmed_by_worker: true`) proves nothing about what the worker said, because a prompt injection or a model error can set it just as easily. The `confirmation_token` is issued by the server, bound to the session and to this `job_id`, and used once, so the server can check that the worker's confirmation really happened. `idempotency_key` is issued with the token, and a retry after a timeout reuses the same key.
 
 `status` carries the platform's value (OD-22). `duplicate: true` means the worker had already applied; the agent says so plainly instead of reporting a second application.
 
